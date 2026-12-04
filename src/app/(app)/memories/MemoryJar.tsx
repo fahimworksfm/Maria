@@ -334,7 +334,7 @@ async function buildJar(stage: Stage, motes: Mote[], select: (id: string) => voi
     raycaster.setFromCamera(ndc, camera);
     // Lights are small targets on a phone; give them a more forgiving hit.
     const hits = raycaster.intersectObjects(items.map((it) => it.obj), false);
-    let hit = hits[0]?.object;
+    let hit: THREE.Object3D | undefined = hits[0]?.object;
     if (!hit) {
       let best: { obj: THREE.Object3D; d: number } | null = null;
       const p = new THREE.Vector3();
