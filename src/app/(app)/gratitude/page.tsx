@@ -1,6 +1,7 @@
 import { requireCoupled } from "@/lib/couple";
 import { supabaseServer } from "@/lib/supabase/server";
 import GratitudeBoard, { type Gratitude } from "./GratitudeBoard";
+import { loadReactions } from "@/lib/reactions";
 
 export default async function GratitudePage() {
   const me = await requireCoupled();
@@ -18,6 +19,8 @@ export default async function GratitudePage() {
     .limit(1)
     .maybeSingle();
   const partnerName = partner?.display_name ?? "partner";
+  // Only the newest 30 are listed, so only those need reactions.
+  const reacted = await loadReactions(supabase, "gratitude", (rows ?? []).slice(0, 30).map((r) => String(r.id)), me.userId);
 
   return (
     <div className="space-y-6">
@@ -27,6 +30,7 @@ export default async function GratitudePage() {
         coupleId={me.coupleId}
         myUserId={me.userId}
         partnerName={partnerName}
+        reactions={Object.fromEntries(reacted)}
       />
     </div>
   );

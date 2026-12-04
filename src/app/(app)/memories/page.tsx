@@ -7,6 +7,8 @@ import SubmitButton from "@/components/SubmitButton";
 import { Images, MapPin } from "lucide-react";
 import { relativeDate } from "@/lib/dates";
 import MemoryJarPanel from "./MemoryJarPanel";
+import Reactions from "@/components/Reactions";
+import { loadReactions } from "@/lib/reactions";
 
 type Memory = {
   id: string;
@@ -43,6 +45,7 @@ export default async function MemoriesPage() {
     .limit(1)
     .maybeSingle();
   const partnerName = partner?.display_name ?? "partner";
+  const reactions = await loadReactions(supabase, "memory", items.map((m) => m.id), me.userId);
 
   async function addMemory(formData: FormData) {
     "use server";
@@ -170,7 +173,8 @@ export default async function MemoriesPage() {
         {items.map((m) => {
           const when = m.happened_on ?? m.created_at.slice(0, 10);
           const mine = m.author_id === me.userId;
-          const hasMedia = Boolean(m.signed && (m.media_type === "image" || m.media_type === "audio" || m.media_type === "video"));
+          const isPhoto = Boolean(m.signed && m.media_type === "image");
+          const hasMedia = Boolean(m.signed && (m.media_type === "audio" || m.media_type === "video"));
           const text = (m.title || m.body) && (
             <div className={hasMedia ? "px-2 pb-1.5 pt-0.5 space-y-0.5" : "space-y-0.5"}>
               {m.title && <h3 className="font-bold leading-snug">{m.title}</h3>}
@@ -179,17 +183,42 @@ export default async function MemoriesPage() {
           );
           return (
             <div key={m.id} className="contents">
-              <article
-                id={`memory-${m.id}`}
-                className={`bubble ${mine ? "bubble-me" : "bubble-them"} ${hasMedia ? "!p-1.5 w-[80%] space-y-1.5" : ""}`}
-              >
-                {m.signed && m.media_type === "image" && (
-                  <img src={m.signed} alt={m.title || ""} className="rounded-2xl w-full max-h-96 object-cover" />
-                )}
-                {m.signed && m.media_type === "audio" && <audio controls src={m.signed} className="w-full" />}
-                {m.signed && m.media_type === "video" && <video controls src={m.signed} className="w-full rounded-2xl" />}
-                {text}
-              </article>
+              {isPhoto ? (
+                // Photo-first: the picture leads at full width, with the words
+                // laid over a dark scrim at its foot. The scrim is at least 55%
+                // black wherever text sits, so white text holds 4.5:1 on any
+                // photo. A thin rim in the author's colour says whose it is.
+                <article
+                  id={`memory-${m.id}`}
+                  className={`relative w-[92%] overflow-hidden rounded-[22px] border-2 ${mine ? "self-end rounded-br-md" : "self-start rounded-bl-md"}`}
+                  style={{
+                    borderColor: mine
+                      ? "rgb(var(--c-me-bg, var(--c-prim-bg)))"
+                      : "color-mix(in srgb, rgb(var(--c-them-bg, var(--c-line))) 70%, rgb(var(--c-line)))",
+                  }}
+                >
+                  <img src={m.signed!} alt={m.title || m.body || "Photo memory"} className="block w-full max-h-[28rem] object-cover bg-panel2" loading="lazy" />
+                  {(m.title || m.body) && (
+                    <div
+                      className="absolute inset-x-0 bottom-0 px-4 pb-3.5 pt-12 text-white"
+                      style={{ background: "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 40%, rgba(0,0,0,0.78) 100%)" }}
+                    >
+                      {m.title && <h3 className="font-bold text-lg leading-snug">{m.title}</h3>}
+                      {m.body && <p className="text-[15px] leading-snug whitespace-pre-wrap line-clamp-4">{m.body}</p>}
+                    </div>
+                  )}
+                </article>
+              ) : (
+                <article
+                  id={`memory-${m.id}`}
+                  className={`bubble ${mine ? "bubble-me" : "bubble-them"} ${hasMedia ? "!p-1.5 w-[80%] space-y-1.5" : ""}`}
+                >
+                  {m.signed && m.media_type === "audio" && <audio controls src={m.signed} className="w-full" />}
+                  {m.signed && m.media_type === "video" && <video controls src={m.signed} className="w-full rounded-2xl" />}
+                  {text}
+                </article>
+              )}
+              <Reactions type="memory" id={m.id} initial={reactions.get(m.id) ?? []} align={mine ? "end" : "start"} />
               <div className={`stamp flex items-center gap-1.5 flex-wrap mb-2 ${mine ? "self-end justify-end" : ""}`}>
                 <span>{mine ? "You" : partnerName}</span>
                 <span aria-hidden>·</span>

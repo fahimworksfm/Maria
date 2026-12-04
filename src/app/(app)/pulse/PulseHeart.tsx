@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import * as THREE from "three";
-import { Heart } from "lucide-react";
+import PulseHeart2D from "./PulseHeart2D";
 import Scene3D from "@/components/Scene3D";
 import type { SceneHandlers, Stage } from "@/lib/three/stage";
 import { PULSE_EVENT, type PulseFrom } from "./pulseEvent";
@@ -182,22 +182,6 @@ export default function PulseHeart({ unread = 0, className = "" }: { unread?: nu
   // Beat once for unread pulses on the first mount only, not every time the
   // scene is rebuilt for a theme change.
   const firstBuild = useRef(true);
-  const [flat, setFlat] = useState(false);
-
-  // The fallback icon beats with a CSS scale.
-  useEffect(() => {
-    let off: ReturnType<typeof setTimeout> | null = null;
-    const onPulse = () => {
-      setFlat(true);
-      if (off) clearTimeout(off);
-      off = setTimeout(() => setFlat(false), 260);
-    };
-    window.addEventListener(PULSE_EVENT, onPulse);
-    return () => {
-      window.removeEventListener(PULSE_EVENT, onPulse);
-      if (off) clearTimeout(off);
-    };
-  }, []);
 
   return (
     <Scene3D
@@ -209,14 +193,9 @@ export default function PulseHeart({ unread = 0, className = "" }: { unread?: nu
         return buildHeart(stage, beatOnStart);
       }}
       fallback={
+        // The flat heart: what phones without working 3D see, so it beats too.
         <div className="h-[180px] grid place-items-center">
-          <Heart
-            size={72}
-            fill="currentColor"
-            aria-hidden
-            className={`motion-safe:transition-transform duration-200 ${flat ? "scale-110" : "scale-100"}`}
-            style={{ color: "rgb(var(--c-prim-bg))" }}
-          />
+          <PulseHeart2D beatOnMount={unread > 0} />
         </div>
       }
     />

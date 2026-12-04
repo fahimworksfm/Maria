@@ -5,6 +5,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { coordsForCity, zonedToUtcISO, isValidTimeZone } from "@/lib/presence";
 import { fetchWeather, tempUnitFor } from "@/lib/weather";
 import TogetherView, { type Person } from "./TogetherView";
+import CalendarStrip, { type DayEntry } from "./CalendarStrip";
 
 // Best-effort geocode for any city that isn't in the seed list. The app already
 // relies on free OSM/Nominatim elsewhere; failures just leave distance hidden.
@@ -121,6 +122,34 @@ export default async function TogetherPage() {
     revalidatePath("/together");
   }
 
+  // The next seven days in your own timezone, and what each of you has on.
+  // Without the calendar table (migration 0015 not run) the strip is left out.
+  const tz = mine.timezone || "UTC";
+  const todayLocal = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const [ty, tm, td] = todayLocal.split("-").map(Number);
+  const days = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(ty!, tm! - 1, td! + i)).toISOString().slice(0, 10));
+  let calendar: React.ReactNode = null;
+  try {
+    const { data: cal, error: calError } = await supabase
+      .from("calendar_entries")
+      .select("user_id, on_date, kind, note")
+      .eq("couple_id", me.coupleId)
+      .gte("on_date", days[0]!)
+      .lte("on_date", days[6]!);
+    if (!calError) {
+      const mineWeek: Record<string, DayEntry> = {};
+      const theirWeek: Record<string, DayEntry> = {};
+      for (const r of (cal ?? []) as { user_id: string; on_date: string; kind: DayEntry["kind"]; note: string | null }[]) {
+        (r.user_id === me.userId ? mineWeek : theirWeek)[r.on_date] = { kind: r.kind, note: r.note };
+      }
+      calendar = partner ? (
+        <CalendarStrip days={days} mine={mineWeek} theirs={theirWeek} partnerName={partner.name ?? "Partner"} />
+      ) : null;
+    }
+  } catch {
+    calendar = null;
+  }
+
   return (
     <div className="space-y-6">
       <header>
@@ -139,6 +168,7 @@ export default async function TogetherPage() {
         tempUnit={tempUnitFor(myRow?.prefs, mine.timezone)}
         saveVisit={saveVisit}
         saveRhythm={saveRhythm}
+        calendar={calendar}
       />
     </div>
   );

@@ -1,7 +1,7 @@
 import {
   History, Images, NotebookPen, Dices, Globe, Brain, Clapperboard, MapPin, Music, Map as MapIcon,
   ChefHat, Mic, CalendarRange, Compass, HeartHandshake, Gem, Sparkles, HeartPulse, Newspaper,
-  Sprout, Mail, ClipboardList, Gift, Smile, Heart, Settings2, Gamepad2, Plane, type LucideIcon,
+  Sprout, Mail, ClipboardList, Gift, Smile, Heart, Settings2, Gamepad2, Plane, MailOpen, Camera, type LucideIcon,
 } from "lucide-react";
 
 /**
@@ -49,6 +49,7 @@ export const MODULES: AppModule[] = [
   // Remember
   { group: "remember", Icon: History, href: "/timeline", title: "Timeline", desc: "Your whole story, woven together.", keywords: ["history", "story"] },
   { group: "remember", Icon: Images, href: "/memories", title: "Memory Jar", desc: "Photos, notes, and moments.", keywords: ["photos", "pictures", "jar"] },
+  { group: "remember", Icon: MailOpen, href: "/letters", title: "Open-when Letters", desc: "Sealed until a date, or until they need it.", keywords: ["letter", "sealed", "open when", "time capsule"] },
   { group: "remember", Icon: Mic, href: "/voice-letters", title: "Voice Letters", desc: "Audio for later.", keywords: ["audio", "recording", "letter"] },
   { group: "remember", Icon: Mail, href: "/postcards", title: "Postcards", desc: "A note from anywhere.", keywords: ["card", "note"] },
   { group: "remember", Icon: Compass, href: "/anniversaries", title: "Anniversaries", desc: "Countdowns to every date.", keywords: ["birthday", "dates", "countdown"] },
@@ -73,6 +74,7 @@ export const MODULES: AppModule[] = [
   { group: "grow", Icon: Sparkles, href: "/random-acts", title: "Random Acts", desc: "Tiny love-acts each week.", keywords: ["kindness", "weekly", "challenge"] },
 
   // Play
+  { group: "play", Icon: Camera, href: "/photo-prompt", title: "Photo Prompt", desc: "Same prompt, two photos, revealed together.", keywords: ["photo", "picture", "weekly", "camera"] },
   { group: "play", Icon: Gamepad2, href: "/arrows", title: "Arrows", desc: "A calm puzzle for two.", keywords: ["game", "puzzle", "daily"] },
 
   // Just yours

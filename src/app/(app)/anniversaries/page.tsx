@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireCoupled } from "@/lib/couple";
 import { supabaseServer } from "@/lib/supabase/server";
 import SubmitButton from "@/components/SubmitButton";
+import KeepsakeShelf from "./KeepsakeShelf";
 
 type Row = { id: string; name: string; on_date: string; kind: string; recurring: boolean; author_id?: string | null };
 
@@ -127,13 +128,16 @@ export default async function AnniversariesPage() {
         <SubmitButton className="btn btn-primary w-full">Add</SubmitButton>
       </form>
 
+      {/* Upcoming first, the same order as the list below. */}
+      <KeepsakeShelf items={all.map((r) => ({ id: r.id, name: r.name, kind: r.kind }))} />
+
       <section className="space-y-2">
         {(all as Array<Row & { _next: Date }>).map((r) => {
           const d = daysUntil(r._next);
           const tone = d === 0 ? "Today" : d === 1 ? "Tomorrow" : d < 0 ? `${-d} days ago` : `${d} days`;
           const real = !r.id.startsWith("bday-");
           return (
-            <div key={r.id} className={`card px-4 py-3 ${sideClass(side(r.author_id))}`}>
+            <div key={r.id} id={`anniv-${r.id}`} className={`card px-4 py-3 scroll-mt-24 ${sideClass(side(r.author_id))}`}>
              <div className="flex items-center justify-between gap-3">
               <div>
                 {who(r.author_id) && <div className="text-xs text-muted mb-0.5">{who(r.author_id)}</div>}

@@ -2,6 +2,17 @@ import "@fontsource-variable/figtree";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 
+// iPhone screens in CSS pixels and their pixel ratio: [width, height, ratio].
+const SPLASH: [number, number, number][] = [
+  [430, 932, 3],
+  [393, 852, 3],
+  [428, 926, 3],
+  [390, 844, 3],
+  [375, 812, 3],
+  [414, 896, 2],
+  [375, 667, 2],
+];
+
 export const metadata: Metadata = {
   title: "Tether",
   description: "A private space for two.",
@@ -10,10 +21,19 @@ export const metadata: Metadata = {
     capable: true,
     title: "Tether",
     statusBarStyle: "black-translucent",
+    // iOS launch screens, one per iPhone screen size (scripts/icons/render-icons.js).
+    startupImage: SPLASH.map(([w, h, r]) => ({
+      url: `/splash/iphone-${w * r}x${h * r}.png`,
+      media: `(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: portrait)`,
+    })),
   },
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    // iOS ignores SVG for the home-screen icon; it needs this PNG.
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
 };
 

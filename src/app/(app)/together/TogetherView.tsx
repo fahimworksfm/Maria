@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MapPin, Plane, Heart, Moon } from "lucide-react";
 import SubmitButton from "@/components/SubmitButton";
 import { tempIn, type TempUnit, type Weather } from "@/lib/weather";
@@ -46,7 +46,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const TZS = ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Phoenix", "Europe/London"];
 
 export default function TogetherView({
-  me, partner, nextVisit, weather, tempUnit, saveVisit, saveRhythm,
+  me, partner, nextVisit, weather, tempUnit, saveVisit, saveRhythm, calendar,
 }: {
   me: Person;
   partner: Person | null;
@@ -56,6 +56,8 @@ export default function TogetherView({
   tempUnit: TempUnit;
   saveVisit: Action;
   saveRhythm: Action;
+  /** The shared 7-day strip, rendered by the page (absent until its table exists). */
+  calendar?: React.ReactNode;
 }) {
   const [now, setNow] = useState<Date>(() => new Date());
   const [activity, setActivity] = useState({ me: me.lastActiveAt, partner: partner?.lastActiveAt ?? null });
@@ -91,6 +93,17 @@ export default function TogetherView({
       : null;
 
   const cd = countdownTo(nextVisit.at, now);
+
+  // When the day count drops (midnight), the number gives one small tick.
+  // Keyed so the animation replays; never on first render.
+  const lastDays = useRef<number | null>(null);
+  const [tick, setTick] = useState(0);
+  const daysLeft = cd && !cd.done ? cd.days : null;
+  useEffect(() => {
+    if (daysLeft == null) return;
+    if (lastDays.current != null && daysLeft !== lastDays.current) setTick((n) => n + 1);
+    lastDays.current = daysLeft;
+  }, [daysLeft]);
   const hint = partner ? bothFreeHint(now, myRhythm, rhythmOf(partner)) : null;
 
   const travelerLine = (() => {
@@ -133,13 +146,17 @@ export default function TogetherView({
         {!partner && <p className="muted text-center">{partnerName} hasn&apos;t joined yet — presence will light up once they&apos;re in.</p>}
       </section>
 
+      <style>{`@media (prefers-reduced-motion: no-preference) {
+        .day-tick { animation: day-tick 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+        @keyframes day-tick { 0% { transform: translateY(-12px) scale(0.92); opacity: 0.2; } 60% { transform: translateY(2px) scale(1.04); opacity: 1; } 100% { transform: none; } }
+      }`}</style>
       {/* The countdown: one big number, the rest in a line beneath it. */}
       <section className="card p-5 space-y-4">
         {cd && !cd.done ? (
           <div className="space-y-2">
             <p className="label !mb-0">Next visit{nextVisit.label ? ` · ${nextVisit.label}` : ""}</p>
             <div className="flex items-baseline gap-2.5" suppressHydrationWarning>
-              <span className="display text-[5.5rem] leading-[0.9] tabular-nums tracking-[-0.04em]">{cd.days}</span>
+              <span key={tick} className={`display text-[5.5rem] leading-[0.9] tabular-nums tracking-[-0.04em] inline-block ${tick ? "day-tick" : ""}`}>{cd.days}</span>
               <span className="font-semibold text-lg leading-tight">{cd.days === 1 ? "day" : "days"} until you&apos;re together</span>
             </div>
             <p className="muted tabular-nums" suppressHydrationWarning>
@@ -162,6 +179,8 @@ export default function TogetherView({
           <Heart size={16} fill="currentColor" aria-hidden /> Send {partnerName} a pulse
         </Link>
       )}
+
+      {calendar}
 
       {/* Setup — one-time; the rest runs itself */}
       <details className="card p-4">

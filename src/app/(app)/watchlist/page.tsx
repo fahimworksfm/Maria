@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { requireCoupled } from "@/lib/couple";
 import { supabaseServer } from "@/lib/supabase/server";
 import { partnerNameFor } from "@/lib/authorship";
+import { loadReactions } from "@/lib/reactions";
 import { aiEnabled, chatJson } from "@/lib/groq";
 import { tmdbEnabled } from "@/lib/tmdb";
 import SubmitButton from "@/components/SubmitButton";
@@ -52,6 +53,7 @@ export default async function WatchlistPage() {
   }
 
   const partnerName = await partnerNameFor(supabase, me.userId);
+  const reactions = await loadReactions(supabase, "watch", (rows ?? []).map((r) => String(r.id)), me.userId);
 
   return (
     <div className="space-y-6">
@@ -71,7 +73,7 @@ export default async function WatchlistPage() {
         </SubmitButton>
       </form>
 
-      <WatchlistBoard initial={(rows ?? []) as WatchItem[]} coupleId={me.coupleId} meId={me.userId} partnerName={partnerName} tmdbOn={tmdbEnabled()} />
+      <WatchlistBoard initial={(rows ?? []) as WatchItem[]} coupleId={me.coupleId} meId={me.userId} partnerName={partnerName} tmdbOn={tmdbEnabled()} reactions={Object.fromEntries(reactions)} />
     </div>
   );
 }
