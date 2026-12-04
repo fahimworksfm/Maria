@@ -1,6 +1,8 @@
 "use client";
 
 import { ClaimButtons } from "@/components/ClaimButtons";
+import Reactions from "@/components/Reactions";
+import type { ReactionSummary } from "@/lib/reactions";
 import { sideClass, sideName, sideOf } from "@/lib/authorship";
 import { useEffect, useState } from "react";
 import { useCollection } from "@/lib/useCollection";
@@ -36,8 +38,8 @@ const sortWatch = (a: WatchItem, b: WatchItem) =>
   (a.created_at < b.created_at ? 1 : -1);
 
 export default function WatchlistBoard({
-  initial, coupleId, tmdbOn, meId, partnerName,
-}: { initial: WatchItem[]; coupleId: string; tmdbOn: boolean; meId: string; partnerName: string }) {
+  initial, coupleId, tmdbOn, meId, partnerName, reactions = {},
+}: { initial: WatchItem[]; coupleId: string; tmdbOn: boolean; meId: string; partnerName: string; reactions?: Record<string, ReactionSummary[]> }) {
   // Whose it is decides which side it sits on; rows with no author stay neutral.
   const side = (a: unknown) => sideOf(a, meId);
   const who = (a: unknown) => sideName(side(a), partnerName);
@@ -266,6 +268,9 @@ export default function WatchlistBoard({
                 {!r.author_id && !String(r.id).startsWith("temp-") && (
                   <ClaimButtons partnerName={partnerName} onClaim={(w) => claim(r.id, w, w === "me" ? meId : "partner")} />
                 )}
+                <div className="mt-1.5">
+                  <Reactions type="watch" id={String(r.id)} initial={reactions[String(r.id)] ?? []} />
+                </div>
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">

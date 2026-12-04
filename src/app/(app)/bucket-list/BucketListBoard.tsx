@@ -1,6 +1,8 @@
 "use client";
 
 import { ClaimButtons } from "@/components/ClaimButtons";
+import Reactions from "@/components/Reactions";
+import type { ReactionSummary } from "@/lib/reactions";
 import { sideClass, sideName, sideOf } from "@/lib/authorship";
 import { useState } from "react";
 import { Globe, X } from "lucide-react";
@@ -24,7 +26,7 @@ const sortItems = (a: BucketItem, b: BucketItem) =>
   Number(Boolean(a.completed_at)) - Number(Boolean(b.completed_at)) ||
   (a.created_at < b.created_at ? 1 : -1);
 
-export default function BucketListBoard({ initial, coupleId, meId, partnerName }: { initial: BucketItem[]; coupleId: string; meId: string; partnerName: string }) {
+export default function BucketListBoard({ initial, coupleId, meId, partnerName, reactions = {} }: { initial: BucketItem[]; coupleId: string; meId: string; partnerName: string; reactions?: Record<string, ReactionSummary[]> }) {
   // Whose it is decides which side it sits on; rows with no author stay neutral.
   const side = (a: unknown) => sideOf(a, meId);
   const who = (a: unknown) => sideName(side(a), partnerName);
@@ -105,6 +107,9 @@ export default function BucketListBoard({ initial, coupleId, meId, partnerName }
                 {!it.author_id && !String(it.id).startsWith("temp-") && (
                   <ClaimButtons partnerName={partnerName} onClaim={(w) => claim(it.id, w, w === "me" ? meId : "partner")} />
                 )}
+                <div className="mt-1.5">
+                  <Reactions type="bucket" id={String(it.id)} initial={reactions[String(it.id)] ?? []} />
+                </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
                 <button

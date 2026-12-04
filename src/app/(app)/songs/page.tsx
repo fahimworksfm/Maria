@@ -7,6 +7,8 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { addToPlaylist, spotifyConfigured, tokenForCouple } from "@/lib/spotify";
 import SongSearch from "./SongSearch";
 import SubmitButton from "@/components/SubmitButton";
+import Reactions from "@/components/Reactions";
+import { loadReactions } from "@/lib/reactions";
 import { Music, X } from "lucide-react";
 
 export default async function SongsPage({ searchParams }: { searchParams: Promise<{ connected?: string; error?: string }> }) {
@@ -106,6 +108,7 @@ export default async function SongsPage({ searchParams }: { searchParams: Promis
   }
 
   const partnerName = await partnerNameFor(supabase, me.userId);
+  const reactions = await loadReactions(supabase, "song", (rows ?? []).map((r) => String(r.id)), me.userId);
   const side = (a: unknown) => sideOf(a, me.userId);
   const who = (a: unknown) => sideName(side(a), partnerName);
 
@@ -174,6 +177,7 @@ export default async function SongsPage({ searchParams }: { searchParams: Promis
             </div>
             {s.why && <p className="text-[15px] leading-snug pl-[52px]">{s.why}</p>}
             <div className="pl-[52px]">
+              <Reactions type="song" id={String(s.id)} initial={reactions.get(String(s.id)) ?? []} />
               {!s.author_id && <ClaimForm action={claim} id={s.id} partnerName={partnerName} />}
               <details>
                 <summary className="inline-flex items-center min-h-[44px] px-1 text-[13px] font-semibold text-muted cursor-pointer select-none hover:text-ink">Edit</summary>

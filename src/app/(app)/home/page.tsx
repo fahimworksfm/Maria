@@ -1,17 +1,26 @@
 import Link from "next/link";
-import { Compass, Dices, Heart, HeartPulse, Images, Mail, NotebookPen, Sprout, type LucideIcon } from "lucide-react";
+import { Compass, HeartPulse, Mail, NotebookPen, Sprout, type LucideIcon } from "lucide-react";
 import { requireCoupled } from "@/lib/couple";
 import { supabaseServer } from "@/lib/supabase/server";
 import InstallPrompt from "@/components/InstallPrompt";
 import RealtimeRefresh from "@/components/RealtimeRefresh";
 import StreakLine from "@/components/StreakLine";
-import LocalTime from "@/components/LocalTime";
 import ModuleDirectory from "./ModuleDirectory";
 import FirstWeek from "./FirstWeek";
-import QuickPulse from "@/components/QuickPulse";
+import HomeHistory, { type HistoryItem } from "./HomeHistory";
+import HomeComposer from "@/components/HomeComposer";
+import CustomizeHome, { HomeSectionGate } from "@/components/CustomizeHome";
+import NowStatus from "@/components/now/NowStatus";
+import OnThisDay from "@/components/OnThisDay";
+import ReconnectNudge from "@/components/ReconnectNudge";
+import { loadReactions } from "@/lib/reactions";
 import { getTogetherStreak } from "@/lib/streak";
 
 const MOOD_EMOJI = ["😞", "😕", "🙂", "😊", "🤩"];
+
+/** How far back the conversation on Home reaches, and how much of it shows. */
+const HISTORY_DAYS = 14;
+const HISTORY_CAP = 60;
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -35,8 +44,28 @@ export default async function Home() {
     supabase.from("anniversaries").select("name, on_date, recurring").eq("couple_id", me.coupleId),
     supabase.from("profiles").select("display_name").neq("user_id", me.userId).limit(1).maybeSingle(),
     supabase.from("mood_signals").select("mood, from_user").eq("couple_id", me.coupleId).eq("on_date", today).neq("from_user", me.userId).maybeSingle(),
-    // The last day of pulses, both ways: these are the messages in the thread.
-    supabase.from("nudges").select("id, from_user, message, read_at, created_at").eq("couple_id", me.coupleId).gte("created_at", new Date(Date.now() - 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(4),
+  ]);
+
+  // The conversation: what passed between you over the last two weeks. Each
+  // query stands alone, so a missing table only drops its own items.
+  const since = new Date(Date.now() - HISTORY_DAYS * 86_400_000).toISOString();
+  const rows = async <T,>(run: () => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> => {
+    try {
+      const { data, error } = await run();
+      return error ? [] : (data ?? []);
+    } catch {
+      return [];
+    }
+  };
+  const historyBatch = Promise.all([
+    rows<{ id: string; from_user: string; message: string | null; read_at: string | null; created_at: string }>(() =>
+      supabase.from("nudges").select("id, from_user, message, read_at, created_at").eq("couple_id", me.coupleId).gte("created_at", since).order("created_at", { ascending: false }).limit(HISTORY_CAP)),
+    rows<{ id: string; title: string | null; body: string | null; author_id: string; created_at: string }>(() =>
+      supabase.from("memories").select("id, title, body, author_id, created_at").eq("couple_id", me.coupleId).gte("created_at", since).order("created_at", { ascending: false }).limit(20)),
+    rows<{ prompt: string; prompt_date: string; author_id: string }>(() =>
+      supabase.from("journal_entries").select("prompt, prompt_date, author_id").eq("couple_id", me.coupleId).gte("prompt_date", since.slice(0, 10)).limit(HISTORY_CAP)),
+    rows<{ id: string; text: string; author_id: string; created_at: string }>(() =>
+      supabase.from("gratitudes").select("id, text, author_id, created_at").eq("couple_id", me.coupleId).gte("created_at", since).order("created_at", { ascending: false }).limit(20)),
   ]);
 
   // Newest thing your partner added to each space, for the "new" dots in the
@@ -85,10 +114,10 @@ export default async function Home() {
     { data: annivs },
     { data: partner },
     { data: partnerSignal },
-    { data: recentPulses },
     ],
     [latestPairs, { data: myProfile }, { data: coupleRow }, { count: myMemories }, { count: myEntries }, streak],
-  ] = await Promise.all([firstBatch, secondBatch]);
+    [pulseRows, memoryRows, journalRows, gratitudeRows],
+  ] = await Promise.all([firstBatch, secondBatch, historyBatch]);
   const latest: Record<string, string> = {};
   for (const [href, at] of latestPairs) if (at) latest[href] = at;
 
@@ -108,80 +137,128 @@ export default async function Home() {
   const card = pickToday({ unreadPulses: unreadPulses ?? 0, youAnswered, journalAnswered, annivs: annivs ?? [], partnerName, partnerHeavyDay, partnerMoodEmoji });
   const HeroIcon = card.Icon;
 
-  const pulses = [...(recentPulses ?? [])].reverse();
+  // Build the conversation, oldest first; the newest HISTORY_CAP items win.
+  const snippet = (t: string | null | undefined, n = 90) => {
+    const x = (t ?? "").trim().replace(/\s+/g, " ");
+    return x.length > n ? `${x.slice(0, n).trimEnd()}…` : x;
+  };
+  const sideOf = (author: string) => (author === me.userId ? "me" : "them") as "me" | "them";
+  const history: HistoryItem[] = [];
+  for (const n of pulseRows) {
+    const mine = n.from_user === me.userId;
+    history.push({
+      key: `pulse:${n.id}`,
+      kind: "pulse",
+      side: mine ? "me" : "them",
+      text: n.message ?? (mine ? "You sent a pulse" : `${partnerName} sent a pulse`),
+      href: "/pulse",
+      at: n.created_at,
+      pulseId: n.id,
+      unread: !mine && !n.read_at,
+    });
+  }
+  for (const m of memoryRows) {
+    const what = snippet(m.title) || snippet(m.body, 70) || "a moment";
+    history.push({ key: `memory:${m.id}`, kind: "memory", side: sideOf(m.author_id), text: `Added a memory: ${what}`, href: "/memories", at: m.created_at });
+  }
+  for (const g of gratitudeRows) {
+    history.push({ key: `gratitude:${g.id}`, kind: "gratitude", side: sideOf(g.author_id), text: `Grateful for ${snippet(g.text, 80)}`, href: "/gratitude", at: g.created_at });
+  }
+  // Journal days: only the fact that someone answered, never what they wrote.
+  // A day both of you answered becomes one quiet "revealed" line.
+  const byDay = new Map<string, { prompt: string; authors: Set<string> }>();
+  for (const j of journalRows) {
+    if (!byDay.has(j.prompt_date)) byDay.set(j.prompt_date, { prompt: j.prompt, authors: new Set() });
+    byDay.get(j.prompt_date)!.authors.add(j.author_id);
+  }
+  for (const [day, info] of byDay) {
+    const at = `${day}T20:00:00.000Z`;
+    if (info.authors.size >= 2) {
+      history.push({ key: `journal:${day}`, kind: "journal", side: "system", text: `You both answered: ${snippet(info.prompt, 70)}`, href: "/journal", at });
+    } else if (day === today) {
+      const who = [...info.authors][0]!;
+      history.push({
+        key: `journal:${day}`,
+        kind: "journal",
+        side: sideOf(who),
+        text: who === me.userId ? "You answered today's prompt." : `${partnerName} answered today's prompt. Your turn.`,
+        href: "/journal",
+        at,
+      });
+    }
+  }
+  history.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
+  const shown = history.slice(-HISTORY_CAP);
+
+  const pulseIds = shown.filter((i) => i.pulseId).map((i) => i.pulseId!);
+  const reactions = pulseIds.length ? await loadReactions(supabase, "pulse", pulseIds, me.userId).catch(() => new Map()) : new Map();
+  for (const it of shown) if (it.pulseId) it.reactions = reactions.get(it.pulseId) ?? [];
+
+  const who = { meId: me.userId, coupleId: me.coupleId, partnerName };
 
   return (
-    <div className="space-y-6">
+    // Bottom space so the pinned composer never covers the last thing on Home.
+    <div className="space-y-5 pb-24">
       <RealtimeRefresh table="mood_signals" coupleId={me.coupleId} />
       <RealtimeRefresh table="nudges" coupleId={me.coupleId} />
       <InstallPrompt variant="banner" />
 
-      {/* Home is the conversation itself: what passed between you today, then
-          the one thing Tether has to say, then what you can send back. */}
-      <section className="thread fade-up" aria-label="Today">
-        <div className="day-mark flex items-center gap-2">
-          <span>{greeting()}{me.displayName ? `, ${me.displayName}` : ""}</span>
-          <StreakLine days={streak} className="before:content-['·'] before:mr-2" />
-        </div>
-
-        {partnerHeavyDay && card.kind !== "heavy" && (
-          <Link href="/pulse" className="bubble bubble-them">
-            {partnerName} is having a heavy day{partnerMoodEmoji ? ` ${partnerMoodEmoji}` : ""}.
-          </Link>
-        )}
-
-        {pulses.map((n) => {
-          const mine = n.from_user === me.userId;
-          const unread = !mine && !n.read_at;
-          return (
-            <div key={n.id} className="contents">
-              <Link href="/pulse" className={`bubble flex items-center gap-2 ${mine ? "bubble-me" : "bubble-them"} ${unread ? "bubble-new" : ""}`}>
-                <Heart size={15} fill="currentColor" className="shrink-0" aria-hidden />
-                <span>{n.message ?? (mine ? "You sent a pulse" : `${partnerName} sent a pulse`)}</span>
-              </Link>
-              <span className={`stamp ${mine ? "self-end" : ""}`}>
-                <LocalTime iso={n.created_at} mode="relative" />{unread ? " · new" : ""}
-              </span>
-            </div>
-          );
-        })}
-
-        {journalAnswered === 1 && !youAnswered && card.kind !== "prompt" && (
-          <Link href="/journal" className="bubble bubble-them">{partnerName} answered today&apos;s prompt.</Link>
-        )}
-        {youAnswered && (
-          <Link href="/journal" className="bubble bubble-me">You answered today&apos;s prompt.</Link>
-        )}
-
-        <div className="card p-4 mt-2 space-y-2.5">
-          <p className="label !mb-0">Tether</p>
-          <h1 className="display text-[1.4rem]">{card.headline}</h1>
-          <p className="text-muted text-[15px] leading-snug">{card.subtext}</p>
-          <Link href={card.href} className="btn btn-primary w-full gap-2">
-            <HeroIcon size={16} aria-hidden /> {card.cta}
-          </Link>
-        </div>
-
-        <p className="day-mark">
-          <Link href="/memories" className="hover:text-ink">{memoriesCount ?? 0} memories kept</Link>
-          {" · "}
-          <Link href="/bucket-list" className="hover:text-ink">{bucketOpen ?? 0} open dreams</Link>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm text-muted flex items-center gap-2 min-w-0">
+          <span className="truncate">{greeting()}{me.displayName ? `, ${me.displayName}` : ""}</span>
+          <StreakLine days={streak} className="before:content-['·'] before:mr-2 shrink-0" />
         </p>
-      </section>
+        <div className="flex items-center shrink-0">
+          <a href="#spaces" className="btn btn-ghost text-sm">All spaces</a>
+          <CustomizeHome />
+        </div>
+      </div>
 
-      {/* What you can send back, where a composer would sit. */}
-      <nav aria-label="Quick actions" className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1">
-        <QuickPulse />
-        <Link href="/memories" className="chip"><Images size={15} aria-hidden /> Add a memory</Link>
-        <Link href="/date-roulette" className="chip"><Dices size={15} aria-hidden /> Spin a date</Link>
-      </nav>
+      <HomeSectionGate name="now">
+        <NowStatus {...who} />
+      </HomeSectionGate>
+      <HomeSectionGate name="nudge">
+        <ReconnectNudge {...who} />
+      </HomeSectionGate>
+      <HomeSectionGate name="onThisDay">
+        <OnThisDay {...who} />
+      </HomeSectionGate>
+      <HomeSectionGate name="firstWeek">
+        <FirstWeek done={firstWeek} />
+      </HomeSectionGate>
 
-      <FirstWeek done={firstWeek} />
+      <HomeSectionGate name="history">
+        <HomeHistory items={shown} partnerName={partnerName}>
+          {partnerHeavyDay && card.kind !== "heavy" && (
+            <Link href="/pulse" className="bubble bubble-them">
+              {partnerName} is having a heavy day{partnerMoodEmoji ? ` ${partnerMoodEmoji}` : ""}.
+            </Link>
+          )}
+          {/* The one thing Tether has to say today, under the newest message. */}
+          <div className="card p-4 mt-2 space-y-2.5">
+            <p className="label !mb-0">Tether</p>
+            <h1 className="display text-[1.4rem]">{card.headline}</h1>
+            <p className="text-muted text-[15px] leading-snug">{card.subtext}</p>
+            <Link href={card.href} className="btn btn-primary w-full gap-2">
+              <HeroIcon size={16} aria-hidden /> {card.cta}
+            </Link>
+          </div>
+          <p className="day-mark">
+            <Link href="/memories" className="hover:text-ink">{memoriesCount ?? 0} memories kept</Link>
+            {" · "}
+            <Link href="/bucket-list" className="hover:text-ink">{bucketOpen ?? 0} open dreams</Link>
+          </p>
+        </HomeHistory>
+      </HomeSectionGate>
 
-      <section className="space-y-3">
-        <h2 className="h2">Spaces</h2>
-        <ModuleDirectory latest={latest} />
-      </section>
+      <HomeSectionGate name="spaces">
+        <section id="spaces" className="space-y-3 scroll-mt-24">
+          <h2 className="h2">All spaces</h2>
+          <ModuleDirectory latest={latest} />
+        </section>
+      </HomeSectionGate>
+
+      <HomeComposer partnerName={partnerName} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import NavProgress from "@/components/NavProgress";
+import SwipeTabs from "@/components/SwipeTabs";
 import AmbientTint from "@/components/AmbientTint";
 import PersonColors from "@/components/PersonColors";
 import { requireMe } from "@/lib/couple";
@@ -60,6 +61,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Suspense fallback={null}>
         <NavProgress />
       </Suspense>
+      <SwipeTabs />
       <BottomNav />
       <PWAInstaller />
       <PushRegistration vapidKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />

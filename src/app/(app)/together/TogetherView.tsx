@@ -46,7 +46,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const TZS = ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Phoenix", "Europe/London"];
 
 export default function TogetherView({
-  me, partner, nextVisit, weather, tempUnit, saveVisit, saveRhythm,
+  me, partner, nextVisit, weather, tempUnit, saveVisit, saveRhythm, calendar,
 }: {
   me: Person;
   partner: Person | null;
@@ -56,6 +56,8 @@ export default function TogetherView({
   tempUnit: TempUnit;
   saveVisit: Action;
   saveRhythm: Action;
+  /** The shared 7-day strip, rendered by the page (absent until its table exists). */
+  calendar?: React.ReactNode;
 }) {
   const [now, setNow] = useState<Date>(() => new Date());
   const [activity, setActivity] = useState({ me: me.lastActiveAt, partner: partner?.lastActiveAt ?? null });
@@ -162,6 +164,8 @@ export default function TogetherView({
           <Heart size={16} fill="currentColor" aria-hidden /> Send {partnerName} a pulse
         </Link>
       )}
+
+      {calendar}
 
       {/* Setup — one-time; the rest runs itself */}
       <details className="card p-4">

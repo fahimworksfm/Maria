@@ -1,6 +1,7 @@
 import { requireCoupled } from "@/lib/couple";
 import { supabaseServer } from "@/lib/supabase/server";
 import { partnerNameFor } from "@/lib/authorship";
+import { loadReactions } from "@/lib/reactions";
 import BucketListBoard, { type BucketItem } from "./BucketListBoard";
 
 export default async function BucketListPage() {
@@ -14,6 +15,7 @@ export default async function BucketListPage() {
     .order("created_at", { ascending: false });
 
   const partnerName = await partnerNameFor(supabase, me.userId);
+  const reactions = await loadReactions(supabase, "bucket", (rows ?? []).map((r) => String(r.id)), me.userId);
 
   return (
     <div className="space-y-6">
@@ -21,7 +23,7 @@ export default async function BucketListPage() {
         <h1 className="h1">Bucket List</h1>
         <p className="muted">Dreams in progress.</p>
       </header>
-      <BucketListBoard initial={(rows ?? []) as BucketItem[]} coupleId={me.coupleId} meId={me.userId} partnerName={partnerName} />
+      <BucketListBoard initial={(rows ?? []) as BucketItem[]} coupleId={me.coupleId} meId={me.userId} partnerName={partnerName} reactions={Object.fromEntries(reactions)} />
     </div>
   );
 }
