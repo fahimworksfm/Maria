@@ -10,6 +10,8 @@ import UndoToast from "@/components/UndoToast";
 import SwipeRow from "@/components/SwipeRow";
 
 const PlacesMap = dynamic(() => import("./PlacesMap"), { ssr: false });
+// The 3D board loads three.js, so only when someone switches to it.
+const Places3D = dynamic(() => import("./Places3D"), { ssr: false });
 
 export type Place = {
   id: string;
@@ -86,6 +88,17 @@ export default function PlacesBoard({ initial, coupleId, meId, partnerName }: { 
 
   const toGo = items.filter((p) => !p.visited);
   const been = items.filter((p) => p.visited);
+  // 2D map by default; the 3D board is a toggle.
+  const [view, setView] = useState<"2d" | "3d">("2d");
+  // A tapped pin brings its row into view and rings it briefly.
+  const findRow = (id: string) => {
+    const el = document.getElementById(`place-${id}`);
+    if (!el) return;
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+    el.classList.add("memory-flash");
+    window.setTimeout(() => el.classList.remove("memory-flash"), 1800);
+  };
   const mapPins = items
     .filter((p) => p.lat != null && p.lng != null && !String(p.id).startsWith("temp-"))
     .map((p) => ({ id: p.id, name: p.name, lat: p.lat as number, lng: p.lng as number, visited: p.visited }));
@@ -129,13 +142,33 @@ export default function PlacesBoard({ initial, coupleId, meId, partnerName }: { 
         </div>
       </form>
 
-      {mapPins.length > 0 && <PlacesMap pins={mapPins} />}
+      {mapPins.length > 0 && (
+        <section className="space-y-2" aria-label="Map of your places">
+          <div className="flex justify-end">
+            <div className="inline-flex rounded-full border border-line bg-panel p-1" role="group" aria-label="Map view">
+              {(["2d", "3d"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  className={`min-h-[36px] min-w-[64px] px-3 rounded-full text-sm font-semibold transition ${view === v ? "text-white" : "text-muted hover:text-ink"}`}
+                  style={view === v ? { background: "rgb(var(--c-prim-bg))" } : undefined}
+                >
+                  {v === "2d" ? "Map" : "3D"}
+                </button>
+              ))}
+            </div>
+          </div>
+          {view === "2d" ? <PlacesMap pins={mapPins} /> : <Places3D pins={mapPins} onPick={findRow} />}
+        </section>
+      )}
 
       <section className="space-y-2">
         <h3 className="label">Want to go ({toGo.length})</h3>
         {toGo.map((p) => (
           <SwipeRow key={p.id} onDelete={() => removeWithUndo(p.id)}>
-            <div className={`collection-item card px-4 py-3 flex justify-between items-start gap-3 ${sideClass(side(p.author_id))}`}>
+            <div id={`place-${p.id}`} className={`collection-item card px-4 py-3 flex justify-between items-start gap-3 ${sideClass(side(p.author_id))}`}>
               <div className="min-w-0">
                 {who(p.author_id) && <div className="text-xs text-muted mb-0.5">{who(p.author_id)}</div>}
                 <div className="font-semibold leading-snug">{p.name}</div>
@@ -180,7 +213,7 @@ export default function PlacesBoard({ initial, coupleId, meId, partnerName }: { 
       <section className="space-y-2">
         <h3 className="label">Been ({been.length})</h3>
         {been.map((p) => (
-          <div key={p.id} className={`collection-item card px-4 py-3 flex justify-between items-start gap-3 opacity-90 ${sideClass(side(p.author_id))}`}>
+          <div key={p.id} id={`place-${p.id}`} className={`collection-item card px-4 py-3 flex justify-between items-start gap-3 opacity-90 ${sideClass(side(p.author_id))}`}>
             <div className="min-w-0">
               {who(p.author_id) && <div className="text-xs text-muted mb-0.5">{who(p.author_id)}</div>}
                 <div className="font-semibold">{p.name} {p.rating ? `· ${"★".repeat(p.rating)}` : ""}</div>
