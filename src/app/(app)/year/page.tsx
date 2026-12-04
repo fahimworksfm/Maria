@@ -6,6 +6,9 @@ import { aiEnabled, chat } from "@/lib/groq";
 import SubmitButton from "@/components/SubmitButton";
 import { SEASONS, seasonOfISODate, shortDate } from "@/lib/seasons";
 import YearChapters, { type Chapter } from "./YearChapters";
+import YearWalkLoader from "./YearWalkLoader";
+import type { Print } from "./YearWalk";
+import { signedUrl } from "@/lib/media";
 
 export default async function YearPage({ searchParams }: { searchParams: Promise<{ year?: string; generate?: string }> }) {
   const me = await requireCoupled();
@@ -15,12 +18,35 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
   const end = `${year}-12-31`;
   const supabase = await supabaseServer();
 
-  const [{ data: mem }, { data: jrn }, { data: buc }, { data: dt }] = await Promise.all([
+  const [{ data: mem }, { data: jrn }, { data: buc }, { data: dt }, { data: photoRows }] = await Promise.all([
     supabase.from("memories").select("title, body, happened_on, location_name").eq("couple_id", me.coupleId).gte("happened_on", start).lte("happened_on", end).order("happened_on"),
     supabase.from("journal_entries").select("prompt_date, prompt, body, author_id").eq("couple_id", me.coupleId).gte("prompt_date", start).lte("prompt_date", end).order("prompt_date"),
     supabase.from("bucket_items").select("title, completed_at").eq("couple_id", me.coupleId).gte("completed_at", start).lte("completed_at", end),
     supabase.from("date_ideas").select("title, done").eq("couple_id", me.coupleId).eq("done", true),
+    // Photo memories for the walk: dated this year, or undated but added this year.
+    supabase
+      .from("memories")
+      .select("id, title, happened_on, created_at, media_url, media_type")
+      .eq("couple_id", me.coupleId)
+      .eq("media_type", "image")
+      .not("media_url", "is", null)
+      .or(`and(happened_on.gte.${start},happened_on.lte.${end}),and(happened_on.is.null,created_at.gte.${start}T00:00:00Z,created_at.lte.${end}T23:59:59Z)`)
+      .limit(60),
   ]);
+
+  // Chronological, capped; the links are signed for long enough to walk through.
+  const photoMemories = (photoRows ?? [])
+    .map((m) => ({ ...m, date: (m.happened_on ?? m.created_at).slice(0, 10) }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    .slice(0, 24);
+  const prints: Print[] = (
+    await Promise.all(
+      photoMemories.map(async (m) => {
+        const url = m.media_url ? await signedUrl(supabase, m.media_url, 60 * 60 * 6) : null;
+        return url ? { id: m.id, title: m.title ?? "", date: m.date, url } : null;
+      }),
+    )
+  ).filter((p): p is Print => p !== null);
 
   let narrative: string | null = null;
   if (sp.generate === "1" && aiEnabled()) {
@@ -54,6 +80,14 @@ export default async function YearPage({ searchParams }: { searchParams: Promise
           <button className="btn !rounded-full" type="submit">Load</button>
         </form>
       </header>
+
+      {/* Only worth a walk with a few photos to walk past. */}
+      {prints.length >= 3 && (
+        <section className="space-y-3" aria-labelledby="year-walk-heading">
+          <h2 id="year-walk-heading" className="h2">Walk through {year}</h2>
+          <YearWalkLoader prints={prints} />
+        </section>
+      )}
 
       <section className="card p-4 space-y-3">
         <p className="label !mb-0">{year}, counted</p>

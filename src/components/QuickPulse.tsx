@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { HeartPulse, Check } from "lucide-react";
 import { tap, HAPTIC } from "@/lib/haptic";
 import { play } from "@/lib/sound";
+import { emitPulse } from "@/app/(app)/pulse/pulseEvent";
 
 const UNDO_MS = 4000;
 
@@ -31,6 +32,7 @@ export default function QuickPulse() {
       const res = await fetch("/api/pulse", { method: "POST", keepalive: true });
       if (leaving) return;
       if (!res.ok) throw new Error("send failed");
+      emitPulse("me");
       setPhase("sent");
       router.refresh();
       window.setTimeout(() => setPhase((p) => (p === "sent" ? "idle" : p)), 2500);

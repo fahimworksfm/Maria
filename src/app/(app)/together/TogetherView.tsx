@@ -100,6 +100,14 @@ export default function TogetherView({
     return null;
   })();
 
+  // How far through the wait the arc on the globe is drawn: nothing two months
+  // out or more, the whole way on the day. (Only the visit date is stored, not
+  // when it was set, so the wait is measured against that fixed window.)
+  const WAIT_WINDOW_MS = 60 * 86_400_000;
+  const visitProgress = nextVisit.at
+    ? Math.max(0, Math.min(1, 1 - (new Date(nextVisit.at).getTime() - now.getTime()) / WAIT_WINDOW_MS))
+    : 0;
+
   const globePoints =
     me.lat != null && me.lng != null && partner?.lat != null && partner.lng != null
       ? { me: { name: myName, lat: me.lat, lng: me.lng }, partner: { name: partnerName, lat: partner.lat, lng: partner.lng } }
@@ -144,7 +152,7 @@ export default function TogetherView({
         ) : (
           <p className="muted">No visit on the calendar yet — add one below and watch it count down.</p>
         )}
-        {globePoints && <TogetherGlobe me={globePoints.me} partner={globePoints.partner} />}
+        {globePoints && <TogetherGlobe me={globePoints.me} partner={globePoints.partner} progress={visitProgress} now={now.getTime()} />}
       </section>
 
       {hint && <p className="card px-4 py-3 text-[15px] leading-snug">{hint}</p>}

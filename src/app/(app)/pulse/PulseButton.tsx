@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Heart } from "lucide-react";
 import { tap, HAPTIC } from "@/lib/haptic";
 import { play } from "@/lib/sound";
+import { emitPulse } from "./pulseEvent";
 
 export default function PulseButton() {
   const [pressed, setPressed] = useState(false);
@@ -12,6 +13,7 @@ export default function PulseButton() {
     setPressed(true);
     tap(HAPTIC.pulse);
     play("pulse");
+    emitPulse("me");
     window.setTimeout(() => setPressed(false), 850);
   }
 
