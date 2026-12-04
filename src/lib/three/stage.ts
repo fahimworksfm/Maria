@@ -5,8 +5,10 @@
 // One job: give a scene a renderer and a well-behaved loop, so each scene only
 // has to describe what it draws. Every scene gets the same phone manners:
 //
-// - WebGPU where the device has it, WebGL everywhere else. The WebGPU build is
-//   only downloaded on devices that can use it.
+// - WebGL by default: it is the path verified end to end. WebGPU is opt-in for
+//   testing (see WEBGPU_FLAG); on a real phone it reported success and drew
+//   nothing, and these scenes gain nothing visible from it. Its build is only
+//   downloaded when the flag is on.
 // - The loop stops while the scene is off screen or the app is in the
 //   background, and runs at a gentle rate with "reduce motion" on.
 // - If the graphics chip resets or a renderer can't be created, the scene
@@ -20,6 +22,24 @@
 import * as THREE from "three";
 
 export type RendererKind = "webgpu" | "webgl";
+
+/**
+ * Turn WebGPU on for this device only, for testing:
+ *   localStorage.setItem("tether:webgpu", "on")   then reload
+ * Remove the key to go back to WebGL.
+ */
+export const WEBGPU_FLAG = "tether:webgpu";
+
+function webgpuOptedIn(): boolean {
+  try {
+    return window.localStorage.getItem(WEBGPU_FLAG) === "on";
+  } catch {
+    return false;
+  }
+}
+
+/** A scene that hasn't drawn by then shows its plain fallback instead. */
+const START_TIMEOUT_MS = 10_000;
 
 /** The renderer surface scenes are allowed to use; both renderers provide it. */
 export type StageRenderer = {
@@ -128,12 +148,28 @@ async function webgpuUsable(): Promise<boolean> {
   }
 }
 
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("Timed out starting 3D")), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}
+
 async function createRenderer(transparent: boolean, forceWebGL: boolean): Promise<{ renderer: StageRenderer; kind: RendererKind }> {
-  if (!forceWebGL && (await webgpuUsable())) {
+  if (!forceWebGL && webgpuOptedIn() && (await webgpuUsable())) {
     try {
       const { WebGPURenderer } = await import("three/webgpu");
       const r = new WebGPURenderer({ antialias: true, alpha: transparent, powerPreference: "low-power" });
-      await r.init();
+      await withTimeout(r.init(), START_TIMEOUT_MS / 2);
       return { renderer: r as unknown as StageRenderer, kind: "webgpu" };
     } catch {
       // Fall through to WebGL: an adapter can exist and still refuse a device.
@@ -191,7 +227,7 @@ export function mountStage(
 
     let handlers: SceneHandlers;
     try {
-      handlers = await build(stage);
+      handlers = await withTimeout(Promise.resolve(build(stage)), START_TIMEOUT_MS);
     } catch (e) {
       renderer.dispose();
       canvas.remove();
