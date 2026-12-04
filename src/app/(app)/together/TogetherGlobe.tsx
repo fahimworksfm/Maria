@@ -72,6 +72,9 @@ function arcCurve(a: THREE.Vector3, b: THREE.Vector3): THREE.CatmullRomCurve3 {
   return new THREE.CatmullRomCurve3(pts);
 }
 
+/** Your partner's marker and caption dot. */
+const PARTNER_HEX = "#e8920c";
+
 export default function TogetherGlobe({
   me,
   partner,
@@ -102,16 +105,22 @@ export default function TogetherGlobe({
 
     // Light: dim everywhere, bright where the sun is. Parented to the globe so
     // day and night stay put on the planet as it turns.
-    scene.add(new THREE.AmbientLight(0xffffff, dark ? 0.32 : 0.55));
-    const sun = new THREE.DirectionalLight(0xffffff, dark ? 2.4 : 2.0);
+    // In light mode night only greys the ocean a little, so the page stays
+    // light; in dark mode the night side falls away properly.
+    // three.js divides surface lighting by π, so light-mode values are scaled
+    // up by it: night lands at about 85% of the ocean colour, day at full.
+    scene.add(new THREE.AmbientLight(0xffffff, dark ? 0.3 : 0.85 * Math.PI));
+    const sun = new THREE.DirectionalLight(0xffffff, dark ? 2.4 : 1.15 * Math.PI);
     globe.add(sun);
     globe.add(sun.target);
 
     // Ocean.
-    const oceanColor = dark ? theme.panel.clone().lerp(theme.prim, 0.18) : theme.panel.clone().lerp(theme.surface, 0.5).lerp(theme.prim, 0.08);
+    const oceanColor = dark ? theme.panel.clone().lerp(theme.prim, 0.22) : theme.panel.clone().lerp(theme.prim, 0.07);
     const ocean = new THREE.Mesh(
       new THREE.SphereGeometry(R * 0.995, 64, 48),
-      new THREE.MeshStandardMaterial({ color: oceanColor, roughness: 0.85, metalness: 0 }),
+      // In light mode the filmic tone curve turns white into grey, so the ocean
+      // skips it and stays as light as the page around it.
+      new THREE.MeshStandardMaterial({ color: oceanColor, roughness: 0.85, metalness: 0, toneMapped: dark }),
     );
     globe.add(ocean);
 
@@ -135,8 +144,8 @@ export default function TogetherGlobe({
     // light, so the shading is baked in and refreshed as the sun moves).
     const dotsPositions = await loadLandDots();
     let dots: THREE.Points | null = null;
-    const dayColor = dark ? theme.ink.clone().lerp(theme.accent2, 0.25) : theme.ink.clone().lerp(theme.prim, 0.2);
-    const nightColor = dark ? theme.muted.clone().multiplyScalar(0.35) : theme.muted.clone().lerp(theme.panel, 0.35);
+    const dayColor = dark ? theme.ink.clone().lerp(theme.accent2, 0.25) : theme.ink.clone().lerp(theme.prim, 0.25);
+    const nightColor = dark ? theme.muted.clone().multiplyScalar(0.4) : theme.muted.clone().lerp(theme.prim, 0.15);
     if (dotsPositions) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(dotsPositions.map((v) => v * R * 1.002), 3));
@@ -178,7 +187,12 @@ export default function TogetherGlobe({
       return s;
     };
     const markMe = marker(pMe, theme.prim, 0.13);
-    const markThem = marker(pThem, theme.accent2, 0.13);
+    // Your partner in warm amber. Every couple accent is a cool or saturated
+    // hue, so a second shade of it read as the same dot; amber stays distinct
+    // from all of them on both a light and a dark globe. It matches the dot in
+    // the caption below.
+    const partnerColor = new THREE.Color(PARTNER_HEX).convertSRGBToLinear();
+    const markThem = marker(pThem, partnerColor, 0.13);
 
     // The arc: a faint full route, and the part already "travelled" on top.
     const curve = arcCurve(pMe, pThem);
@@ -301,7 +315,7 @@ export default function TogetherGlobe({
           {me.name}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: "rgb(var(--accent-2))" }} aria-hidden />
+          <span className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: PARTNER_HEX }} aria-hidden />
           {partner.name}
         </span>
       </figcaption>

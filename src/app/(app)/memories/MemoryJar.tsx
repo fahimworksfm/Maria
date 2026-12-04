@@ -223,12 +223,25 @@ async function buildJar(stage: Stage, motes: Mote[], select: (id: string) => voi
   owned.push(cardGeom);
 
   const items: Item[] = [];
-  const n = shown.length;
+  // Photos and plain memories each get their own spiral. On one shared spiral,
+  // photos (often every few memories) stepped round by a multiple of the golden
+  // angle and lined up in a single helix up one side of the glass.
+  const isPhoto = (m: Mote) => Boolean(m.withPhoto && m.photo);
+  const photoIdx = new Map<string, number>();
+  const dotIdx = new Map<string, number>();
+  for (const m of shown) {
+    if (isPhoto(m) && photoIdx.size < MAX_PHOTOS) photoIdx.set(m.id, photoIdx.size);
+    else dotIdx.set(m.id, dotIdx.size);
+  }
   shown.forEach((m, i) => {
     const h = hash(m.id);
+    const own = photoIdx.has(m.id);
+    const k = own ? photoIdx.get(m.id)! : dotIdx.get(m.id)!;
+    const count = own ? photoIdx.size : dotIdx.size;
     // A loose spiral up the jar: even spacing, no clumps, stable per memory.
-    const y = INNER.bottom + ((i + 0.5) / Math.max(n, 1)) * (INNER.top - INNER.bottom);
-    const angle = i * 2.39996 + h * 0.8;
+    // The photo spiral is offset half a turn so the two interleave.
+    const y = INNER.bottom + ((k + 0.5) / Math.max(count, 1)) * (INNER.top - INNER.bottom);
+    const angle = k * 2.39996 + (own ? Math.PI : 0) + h * 0.8;
     const r = 0.18 + h * (INNER.radius - 0.18);
     const base = new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r);
 

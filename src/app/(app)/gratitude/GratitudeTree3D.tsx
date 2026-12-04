@@ -211,7 +211,9 @@ export default function GratitudeTree3D({
     scene.add(tree);
 
     // Bark: between the muted grey and the ink, lifted a touch in the dark.
-    const bark = theme.muted.clone().lerp(theme.ink, dark ? 0.15 : 0.45);
+    // Bark is a fixed warm brown, lifted a little at night. Taking it from the
+    // theme made the trunk near-white in dark mode, since "ink" is light there.
+    const bark = new THREE.Color(dark ? "#b08a6a" : "#7a5a44").convertSRGBToLinear();
     const barkMat = new THREE.MeshStandardMaterial({ color: bark, roughness: 0.9, metalness: 0 });
     const branches = growBranches();
     for (const b of branches) tree.add(new THREE.Mesh(taperedTube(b.curve, b.r0, b.r1), barkMat));
