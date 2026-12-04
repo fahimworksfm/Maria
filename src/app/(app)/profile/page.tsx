@@ -1,3 +1,4 @@
+import ThreeDiagnostics from "@/components/ThreeDiagnostics";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireCoupled } from "@/lib/couple";
@@ -197,6 +198,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         <Field title="Favourites" value={theirPrefs.favorites} />
         <Field title="Allergies / dislikes" value={theirPrefs.allergies} />
         {!partner && <p className="muted">Your partner hasn&apos;t signed up yet.</p>}
+      </section>
+
+      <section id="3d-check" className="card p-4 space-y-2 scroll-mt-24">
+        <h3 className="label">3D check</h3>
+        <ThreeDiagnostics />
       </section>
 
       <form id="password" action={changePassword} className="card p-4 space-y-3 scroll-mt-24">
