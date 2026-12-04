@@ -6,6 +6,7 @@ import PulseClient from "./PulseClient";
 import PulseButton from "./PulseButton";
 import LocalTime from "@/components/LocalTime";
 import RealtimeRefresh from "@/components/RealtimeRefresh";
+import PulseHeartPanel from "./PulseHeartPanel";
 import { Heart } from "lucide-react";
 
 export default async function PulsePage() {
@@ -77,6 +78,8 @@ export default async function PulsePage() {
         <h1 className="h1">Pulse</h1>
         <p className="muted">A wordless &quot;thinking of you.&quot; Their phone buzzes.</p>
       </header>
+
+      <PulseHeartPanel meId={me.userId} partnerName={partnerName} unread={unread.length} />
 
       <PulseClient publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} pushConfigured={pushEnabled()} />
 
