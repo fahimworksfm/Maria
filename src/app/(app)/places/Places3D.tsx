@@ -37,8 +37,8 @@ function buildBoard(stage: Stage, pins: Pin[], onPick: (id: string) => void, pic
   camera.position.set(0, 5.4, 6.2);
   camera.lookAt(0, 0, 0.3);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, theme.ink.clone().multiplyScalar(0.5), dark ? 1.4 : 2.2));
-  const key = new THREE.DirectionalLight(0xffffff, dark ? 1.6 : 2.2);
+  scene.add(new THREE.HemisphereLight(0xffffff, theme.ink.clone().multiplyScalar(0.5), dark ? 0.9 : 2.2));
+  const key = new THREE.DirectionalLight(0xffffff, dark ? 0.9 : 2.2);
   key.position.set(3, 6, 4);
   scene.add(key);
 
@@ -48,7 +48,7 @@ function buildBoard(stage: Stage, pins: Pin[], onPick: (id: string) => void, pic
   // The board: a thin slab with rounded feel from a slightly darker rim.
   const slab = new THREE.Mesh(
     new THREE.BoxGeometry(BOARD, 0.14, BOARD),
-    new THREE.MeshStandardMaterial({ color: theme.panel.clone().lerp(theme.prim, dark ? 0.12 : 0.05), roughness: 0.9 }),
+    new THREE.MeshStandardMaterial({ color: theme.panel.clone().lerp(theme.prim, dark ? 0.03 : 0.05), roughness: 0.95 }),
   );
   slab.position.y = -0.07;
   world.add(slab);
@@ -62,9 +62,9 @@ function buildBoard(stage: Stage, pins: Pin[], onPick: (id: string) => void, pic
   const toGo = theme.prim;
   const been = theme.muted.clone().lerp(theme.accent2, 0.4);
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: dark ? 0.35 : 0.14, depthWrite: false });
-  const shadowGeo = new THREE.CircleGeometry(0.16, 24);
-  const coneGeo = new THREE.ConeGeometry(0.08, 0.46, 18);
-  const headGeo = new THREE.SphereGeometry(0.15, 24, 16);
+  const shadowGeo = new THREE.CircleGeometry(0.24, 24);
+  const coneGeo = new THREE.ConeGeometry(0.12, 0.7, 18);
+  const headGeo = new THREE.SphereGeometry(0.22, 24, 16);
 
   const where = project(pins);
   const objs: PinObj[] = [];
@@ -76,9 +76,9 @@ function buildBoard(stage: Stage, pins: Pin[], onPick: (id: string) => void, pic
     const group = new THREE.Group();
     const cone = new THREE.Mesh(coneGeo, mat);
     cone.rotation.x = Math.PI; // point down
-    cone.position.y = 0.23;
+    cone.position.y = 0.35;
     const head = new THREE.Mesh(headGeo, mat);
-    head.position.y = 0.52;
+    head.position.y = 0.78;
     group.add(cone, head);
     group.position.set(at.x, 0, at.z);
     group.userData.id = p.id;
