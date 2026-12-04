@@ -37,7 +37,7 @@ function buildBoard(stage: Stage, pins: Pin[], onPick: (id: string) => void, pic
   camera.position.set(0, 5.4, 6.2);
   camera.lookAt(0, 0, 0.3);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, theme.ink.clone().multiplyScalar(0.5), dark ? 1.4 : 1.9 * Math.PI * 0.5));
+  scene.add(new THREE.HemisphereLight(0xffffff, theme.ink.clone().multiplyScalar(0.5), dark ? 1.4 : 2.2));
   const key = new THREE.DirectionalLight(0xffffff, dark ? 1.6 : 2.2);
   key.position.set(3, 6, 4);
   scene.add(key);
