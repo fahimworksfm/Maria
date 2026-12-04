@@ -7,6 +7,8 @@ import RealtimeRefresh from "@/components/RealtimeRefresh";
 import StreakLine from "@/components/StreakLine";
 import { Lock, NotebookPen } from "lucide-react";
 import { partnerNameFor } from "@/lib/authorship";
+import Reactions from "@/components/Reactions";
+import { loadReactions } from "@/lib/reactions";
 import { friendlyDate, relativeDate } from "@/lib/dates";
 import { sendToUser, pushEnabled } from "@/lib/push";
 import { getTogetherStreak } from "@/lib/streak";
@@ -24,7 +26,7 @@ export default async function JournalPage() {
   // Both partners' answers for today
   const { data: todays } = await supabase
     .from("journal_entries")
-    .select("body, author_id, created_at")
+    .select("id, body, author_id, created_at")
     .eq("couple_id", me.coupleId)
     .eq("prompt_date", today);
 
@@ -34,7 +36,7 @@ export default async function JournalPage() {
 
   const { data: history } = await supabase
     .from("journal_entries")
-    .select("prompt, body, author_id, prompt_date")
+    .select("id, prompt, body, author_id, prompt_date")
     .eq("couple_id", me.coupleId)
     .neq("prompt_date", today)
     .order("prompt_date", { ascending: false })
@@ -92,6 +94,11 @@ export default async function JournalPage() {
   }
 
   const partnerName = await partnerNameFor(supabase, me.userId);
+  // Reactions only on answers both of you can see: today's once revealed, and
+  // earlier days.
+  const reactable = [...(bothAnswered ? [myEntry!.id, partnerEntry!.id] : []), ...(history ?? []).map((h) => h.id)];
+  const reactions = await loadReactions(supabase, "journal", reactable.map(String), me.userId);
+  const reactionsFor = (id: string | number) => reactions.get(String(id)) ?? [];
 
   return (
     <div className="space-y-6">
@@ -126,6 +133,7 @@ export default async function JournalPage() {
           <>
             <div className="bubble bubble-them">{partnerEntry!.body}</div>
             <span className="stamp">{partnerName}</span>
+            <Reactions type="journal" id={String(partnerEntry!.id)} initial={reactionsFor(partnerEntry!.id)} />
           </>
         )}
 
@@ -134,6 +142,7 @@ export default async function JournalPage() {
           <>
             <div className="bubble bubble-me">{myEntry.body}</div>
             <span className="stamp self-end">{bothAnswered ? "You · both revealed" : `You · waiting on ${partnerName}`}</span>
+            {bothAnswered && <Reactions type="journal" id={String(myEntry.id)} initial={reactionsFor(myEntry.id)} align="end" />}
             <details className="self-end w-full max-w-[85%]">
               <summary className="stamp cursor-pointer underline underline-offset-2 hover:text-ink min-h-[44px] flex items-center justify-end">Edit my answer</summary>
               <form action={saveEntry} className="card p-3.5 space-y-2.5 mt-1">
@@ -172,6 +181,7 @@ export default async function JournalPage() {
                     <div key={i} className="contents">
                       <div className={`bubble ${mine ? "bubble-me" : "bubble-them"}`}>{e.body}</div>
                       <span className={`stamp ${mine ? "self-end" : ""}`}>{mine ? "You" : partnerName}</span>
+                      <Reactions type="journal" id={String(e.id)} initial={reactionsFor(e.id)} align={mine ? "end" : "start"} />
                     </div>
                   );
                 })}

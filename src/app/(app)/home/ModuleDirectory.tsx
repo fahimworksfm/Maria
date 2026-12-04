@@ -96,6 +96,16 @@ export default function ModuleDirectory({ latest = {} }: { latest?: Record<strin
     setSeen(s);
   }, []);
 
+  // Customize Home can reorder pins; pick that up without a reload.
+  useEffect(() => {
+    const reload = () => {
+      const p = readJson<string[]>(PIN_KEY);
+      setPinned(Array.isArray(p) ? p.filter((h) => MODULES.some((m) => m.href === h)).slice(0, MAX_PINS) : []);
+    };
+    window.addEventListener("tether:pins-changed", reload);
+    return () => window.removeEventListener("tether:pins-changed", reload);
+  }, []);
+
   const markOpened = useCallback((href: string) => {
     setSeen((prev) => {
       const next = { ...(prev ?? {}), [href]: new Date().toISOString() };

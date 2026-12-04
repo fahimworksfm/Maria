@@ -11,6 +11,7 @@ import ModeToggle from "@/components/ModeToggle";
 import PulseClient from "../pulse/PulseClient";
 import { pushEnabled } from "@/lib/push";
 import { isTempUnit, tempUnitFor } from "@/lib/weather";
+import { BUBBLE_COLORS, bubbleColorFrom, isBubbleColorKey } from "@/lib/bubbleColors";
 
 type Prefs = {
   wishlist?: string;
@@ -90,6 +91,17 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     revalidatePath("/together");
   }
 
+  // Your own bubble colour. "theme" clears it, so your bubbles follow the
+  // couple theme again. Only keys from the curated list are stored.
+  async function setBubbleColor(formData: FormData) {
+    "use server";
+    const me = await requireCoupled();
+    const key = formData.get("color");
+    if (key !== "theme" && !isBubbleColorKey(key)) return;
+    await mergePrefs(me.userId, { bubbleColor: key === "theme" ? null : key });
+    revalidatePath("/", "layout");
+  }
+
   async function save(formData: FormData) {
     "use server";
     const me = await requireCoupled();
@@ -112,6 +124,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const myPrefs = (own?.prefs ?? {}) as Prefs;
   const theirPrefs = (partner?.prefs ?? {}) as Prefs;
   const tempUnit = tempUnitFor(own?.prefs, own?.timezone);
+  const myColor = bubbleColorFrom(own?.prefs);
 
   return (
     <div className="space-y-6">
@@ -127,6 +140,40 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </div>
         <ThemePicker current={currentTheme} action={setTheme} />
       </section>
+
+      <form action={setBubbleColor} className="card p-4 space-y-3">
+        <div>
+          <h3 className="label" id="bubble-color-label">Your colour</h3>
+          <p className="text-muted text-[13px]">Your own bubbles, everywhere. Your partner sees theirs in their colour, so it&apos;s always clear who said what.</p>
+        </div>
+        <div className="flex flex-wrap gap-3" role="group" aria-labelledby="bubble-color-label">
+          {[{ key: "theme", label: "Theme", rgb: null as string | null }, ...BUBBLE_COLORS].map((c) => {
+            const selected = c.key === "theme" ? !myColor : myColor?.key === c.key;
+            return (
+              <button
+                key={c.key}
+                type="submit"
+                name="color"
+                value={c.key}
+                aria-pressed={selected}
+                className="flex flex-col items-center gap-1.5 min-w-[44px]"
+              >
+                <span
+                  className={`grid place-items-center w-11 h-11 rounded-full border transition ${selected ? "ring-2 ring-offset-2 ring-offset-panel border-transparent" : "border-line"}`}
+                  style={{
+                    background: c.rgb ? `rgb(${c.rgb})` : "rgb(var(--c-prim-bg))",
+                    ...(selected ? ({ "--tw-ring-color": c.rgb ? `rgb(${c.rgb})` : "rgb(var(--c-prim-bg))" } as React.CSSProperties) : {}),
+                  }}
+                  aria-hidden
+                >
+                  {c.rgb ? null : <span className="text-[11px] font-bold text-white">Aa</span>}
+                </span>
+                <span className={`text-xs ${selected ? "text-ink font-bold" : "text-muted font-semibold"}`}>{c.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </form>
 
       <section className="card px-4">
         <div className="row flex items-center justify-between gap-3 !py-3">
