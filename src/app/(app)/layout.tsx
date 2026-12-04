@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import NavProgress from "@/components/NavProgress";
+import AmbientTint from "@/components/AmbientTint";
+import PersonColors from "@/components/PersonColors";
 import { requireMe } from "@/lib/couple";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -26,6 +28,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div id="app-shell" className="min-h-screen flex flex-col" style={themeVars(theme) as React.CSSProperties}>
+      <PersonColors meId={me.userId} coupleId={me.coupleId} />
+      <AmbientTint />
       {/* The header is the top of a conversation: who it's with, and whether
           they are here right now. */}
       <header className="sticky top-0 z-20 bg-panel/95 backdrop-blur border-b border-line">
