@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { Sprout } from "lucide-react";
 import { useCollection } from "@/lib/useCollection";
 import UndoToast from "@/components/UndoToast";
@@ -12,6 +13,10 @@ export type Gratitude = {
   text: string;
   created_at: string;
 };
+
+// three.js only downloads on this page, and only once the board is on screen.
+// Until it arrives (or if it can't run) the flat tree stands in.
+const GratitudeTree3D = dynamic(() => import("./GratitudeTree3D"), { ssr: false });
 
 const sortGratitudes = (a: Gratitude, b: Gratitude) =>
   a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0;
@@ -48,12 +53,31 @@ export default function GratitudeBoard({
     );
   }
 
+  // The flat tree: the no-3D version, and what shows while the 3D one loads.
+  const flatTree = (
+    <Tree
+      count={items.length}
+      leaves={items.slice(0, 40).map((g, i) => ({ idx: i, text: g.text, mine: g.author_id === myUserId }))}
+    />
+  );
+
+  // A tapped leaf points at its line in the list below.
+  function findLeaf(id: string) {
+    const el = document.getElementById(`gratitude-${id}`);
+    if (!el) return;
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+    el.classList.add("memory-flash");
+    window.setTimeout(() => el.classList.remove("memory-flash"), 1800);
+  }
+
   return (
     <div className="space-y-5">
       <div className="card p-2 overflow-hidden">
-        <Tree
-          count={items.length}
-          leaves={items.slice(0, 40).map((g, i) => ({ idx: i, text: g.text, mine: g.author_id === myUserId }))}
+        <GratitudeTree3D
+          leaves={items.map((g) => ({ id: g.id, mine: g.author_id === myUserId, text: g.text }))}
+          onPick={findLeaf}
+          fallback={flatTree}
         />
       </div>
 
@@ -71,7 +95,7 @@ export default function GratitudeBoard({
             return (
               <SwipeRow key={g.id} onDelete={() => mine && removeWithUndo(g.id)}>
                 <div className="collection-item flex flex-col gap-1">
-                  <div className={`bubble ${mine ? "bubble-me" : "bubble-them"}`}>{g.text}</div>
+                  <div id={`gratitude-${g.id}`} className={`bubble ${mine ? "bubble-me" : "bubble-them"}`}>{g.text}</div>
                   <div className={`stamp flex items-center gap-1.5 ${mine ? "self-end" : ""}`}>
                     <span>{mine ? "You" : partnerName}</span>
                     {mine && (
