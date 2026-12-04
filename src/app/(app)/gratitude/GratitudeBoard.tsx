@@ -6,6 +6,8 @@ import { Sprout } from "lucide-react";
 import { useCollection } from "@/lib/useCollection";
 import UndoToast from "@/components/UndoToast";
 import SwipeRow from "@/components/SwipeRow";
+import Reactions from "@/components/Reactions";
+import type { ReactionSummary } from "@/lib/reactions";
 
 export type Gratitude = {
   id: string;
@@ -26,11 +28,14 @@ export default function GratitudeBoard({
   coupleId,
   myUserId,
   partnerName,
+  reactions = {},
 }: {
   initial: Gratitude[];
   coupleId: string;
   myUserId: string;
   partnerName: string;
+  /** Reactions per gratitude id, loaded on the server. */
+  reactions?: Record<string, ReactionSummary[]>;
 }) {
   const { items, add, removeWithUndo, undo, dismissUndo, removed } = useCollection<Gratitude>({
     table: "gratitudes",
@@ -108,6 +113,7 @@ export default function GratitudeBoard({
                       </button>
                     )}
                   </div>
+                  <Reactions type="gratitude" id={String(g.id)} initial={reactions[String(g.id)] ?? []} align={mine ? "end" : "start"} />
                 </div>
               </SwipeRow>
             );

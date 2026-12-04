@@ -263,7 +263,7 @@ export default async function PhotoPromptPage({ searchParams }: { searchParams: 
       <form action={post} className="card p-4 space-y-3" encType="multipart/form-data">
         <div>
           <label className="label" htmlFor="pp-photo">{mine ? "Replace your photo" : "Your photo"}</label>
-          <input id="pp-photo" className="input" name="photo" type="file" accept="image/*" capture="environment" required={!mine} />
+          <input id="pp-photo" className="input" name="photo" type="file" accept="image/*" required={!mine} />
         </div>
         <div>
           <label className="label" htmlFor="pp-caption">Caption (optional)</label>
