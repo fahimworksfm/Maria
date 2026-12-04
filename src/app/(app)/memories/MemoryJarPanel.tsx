@@ -3,8 +3,8 @@
 import dynamic from "next/dynamic";
 import type { Mote } from "./MemoryJar";
 
-// Three.js is ~185KB gzipped, so it loads only on this page, and only when
-// there is actually something in the jar.
+// Three.js loads only on this page, and only when there is something in the
+// jar. The jar itself is a Blender model (public/models/memory-jar.glb).
 const MemoryJar = dynamic(() => import("./MemoryJar"), { ssr: false });
 
 export default function MemoryJarPanel({ motes }: { motes: Mote[] }) {
@@ -23,7 +23,7 @@ export default function MemoryJarPanel({ motes }: { motes: Mote[] }) {
   return (
     <div className="space-y-2">
       <MemoryJar motes={motes} onSelect={select} />
-      <p className="muted text-xs text-center">Drag to turn it. Tap a light to find that memory.</p>
+      <p className="muted text-xs text-center">Drag sideways to turn the jar. Tap a keepsake to find that memory.</p>
     </div>
   );
 }

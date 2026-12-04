@@ -173,7 +173,6 @@ async function buildJar(stage: Stage, motes: Mote[], select: (id: string) => voi
 
   // ---- The jar itself -----------------------------------------------------
   const model = (await loadModel("/models/memory-jar.glb")) ?? fallbackJar();
-  if (disposed) return {};
 
   const glassTint = dark ? theme.accent.clone().lerp(new THREE.Color(1, 1, 1), 0.6) : theme.prim.clone().lerp(new THREE.Color(1, 1, 1), 0.78);
   const glassMat = new THREE.MeshPhysicalMaterial({
