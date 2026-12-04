@@ -289,8 +289,9 @@ export default function TogetherGlobe({
         className="w-full max-w-[360px] mx-auto aspect-square"
         label={`A globe with ${me.name} in one city and ${partner.name} in the other, and an arc between you showing how close the next visit is.`}
         fallback={
-          <div className="flex h-full items-center justify-center text-center text-muted text-[15px] px-6">
-            A globe of the two of you would appear here.
+          // A plain stand-in while the globe loads, or if 3D isn't available.
+          <div className="flex h-full items-center justify-center p-6" aria-hidden>
+            <div className="w-full aspect-square max-w-[280px] rounded-full border border-line bg-panel2/60" />
           </div>
         }
       />
